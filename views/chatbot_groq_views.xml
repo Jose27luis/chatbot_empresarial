@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Vista de formulario para Groq Service -->
+    <record id="view_chatbot_groq_service_form" model="ir.ui.view">
+        <field name="name">chatbot.groq.service.form</field>
+        <field name="model">chatbot.groq.service</field>
+        <field name="arch" type="xml">
+            <form string="Configuración de Groq API">
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Configuración de API">
+                            <field name="is_active"/>
+                            <field name="api_key" password="True" placeholder="Ingrese su API Key de Groq"/>
+                            <field name="model_name"/>
+                        </group>
+                        <group string="Parámetros del Modelo">
+                            <field name="temperature"/>
+                            <field name="max_tokens"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Información">
+                            <group>
+                                <group>
+                                    <p>
+                                        <b>¿Cómo obtener una API Key de Groq?</b><br/>
+                                        1. Visita <a href="https://console.groq.com" target="_blank">console.groq.com</a><br/>
+                                        2. Crea una cuenta o inicia sesión<br/>
+                                        3. Genera una nueva API Key<br/>
+                                        4. Copia la API Key y pégala en el campo de arriba<br/>
+                                    </p>
+                                </group>
+                                <group>
+                                    <p>
+                                        <b>Modelos Disponibles:</b><br/>
+                                        • Llama 3.3 70B Versatile (Recomendado)<br/>
+                                        • Llama 3.1 70B Versatile<br/>
+                                        • Llama 3.1 8B Instant<br/>
+                                        • Mixtral 8x7B<br/>
+                                        • Gemma 2 9B IT<br/>
+                                    </p>
+                                </group>
+                            </group>
+                            <group>
+                                <p>
+                                    <b>Parámetros:</b><br/>
+                                    • <b>Temperature:</b> Controla la creatividad de las respuestas (0-2). Valores más altos = más creativo.<br/>
+                                    • <b>Max Tokens:</b> Número máximo de tokens en la respuesta. 1024 es suficiente para la mayoría de consultas.<br/>
+                                </p>
+                            </group>
+                        </page>
+                        <page string="Prueba de Conexión">
+                            <group>
+                                <p>
+                                    Para probar la conexión, active el servicio, configure la API Key y use el chatbot.
+                                    Si hay algún error, revise los logs del sistema.
+                                </p>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Vista de lista para Groq Service -->
+    <record id="view_chatbot_groq_service_tree" model="ir.ui.view">
+        <field name="name">chatbot.groq.service.tree</field>
+        <field name="model">chatbot.groq.service</field>
+        <field name="arch" type="xml">
+            <list string="Servicios de Groq">
+                <field name="name"/>
+                <field name="is_active"/>
+                <field name="model_name"/>
+                <field name="temperature"/>
+                <field name="max_tokens"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Acción para abrir las vistas de Groq Service -->
+    <record id="action_chatbot_groq_service" model="ir.actions.act_window">
+        <field name="name">Configuración de Groq API</field>
+        <field name="res_model">chatbot.groq.service</field>
+        <field name="view_mode">form,list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Configure Groq API para mejorar las respuestas del chatbot
+            </p>
+            <p>
+                Groq proporciona inferencia de LLM ultra-rápida para mejorar
+                la calidad de las respuestas del chatbot empresarial.
+            </p>
+        </field>
+    </record>
+
+    <!-- Menú para acceder a Groq Service -->
+    <menuitem id="menu_chatbot_groq_service"
+              name="Configuración de Groq"
+              parent="menu_chatbot_root"
+              action="action_chatbot_groq_service"
+              sequence="20"/>
+
+</odoo>

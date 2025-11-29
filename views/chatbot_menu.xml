@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Menú principal -->
+    <menuitem id="menu_chatbot_root"
+              name="Chatbot"
+              sequence="100"/>
+
+    <!-- Submenú Chatbot -->
+    <menuitem id="menu_chatbot_interface"
+              name="Asistente Virtual"
+              parent="menu_chatbot_root"
+              action="action_chatbot_interface"
+              sequence="10"/>
+
+    <!-- Submenú Conversaciones -->
+    <menuitem id="menu_chatbot_conversations"
+              name="Historial de Conversaciones"
+              parent="menu_chatbot_root"
+              action="action_chatbot_conversation"
+              sequence="20"/>
+</odoo>

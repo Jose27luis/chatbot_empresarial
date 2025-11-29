@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_chatbot_conversation_user,chatbot.conversation.user,model_chatbot_conversation,base.group_user,1,1,1,1
+access_chatbot_query_user,chatbot.query.user,model_chatbot_query,base.group_user,1,1,1,1
+access_chatbot_groq_service_user,chatbot.groq.service.user,model_chatbot_groq_service,base.group_user,1,0,0,0
+access_chatbot_groq_service_admin,chatbot.groq.service.admin,model_chatbot_groq_service,base.group_system,1,1,1,1

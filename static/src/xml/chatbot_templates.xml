@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="chatbot_empresarial.ChatbotWidget" owl="1">
+        <div class="chatbot-container">
+            <!-- Header -->
+            <div class="chatbot-header">
+                <i class="fa fa-robot"/> Asistente Virtual Empresarial
+            </div>
+
+            <!-- Messages Container -->
+            <div class="chatbot-messages" t-ref="messagesContainer">
+                <!-- Empty State -->
+                <t t-if="state.messages.length === 0">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">
+                            <i class="fa fa-comments-o"/>
+                        </div>
+                        <h3>Bienvenido al Asistente Virtual</h3>
+                        <p>Puede realizar consultas sobre ventas, inventario, facturación, clientes, productos y más.</p>
+                        <p style="font-size: 14px; color: #999; margin-top: 8px;">
+                            <i class="fa fa-magic"/> Potenciado por Groq AI para respuestas inteligentes
+                        </p>
+                        
+                        <div class="quick-questions">
+                            <button class="quick-question-btn" t-on-click="() => this.handleQuickQuestion('Dame la lista de mis clientes')">
+                                <i class="fa fa-users"/> Lista de clientes
+                            </button>
+                            <button class="quick-question-btn" t-on-click="() => this.handleQuickQuestion('¿Cuáles fueron las ventas del mes pasado?')">
+                                <i class="fa fa-line-chart"/> Ventas del mes
+                            </button>
+                            <button class="quick-question-btn" t-on-click="() => this.handleQuickQuestion('¿Cuántos productos tengo en inventario?')">
+                                <i class="fa fa-cubes"/> Estado de inventario
+                            </button>
+                            <button class="quick-question-btn" t-on-click="() => this.handleQuickQuestion('¿Cuántas facturas pendientes tengo?')">
+                                <i class="fa fa-file-text-o"/> Facturas pendientes
+                            </button>
+                            <button class="quick-question-btn" t-on-click="() => this.handleQuickQuestion('Muéstrame los mejores clientes')">
+                                <i class="fa fa-star"/> Mejores clientes
+                            </button>
+                            <button class="quick-question-btn" t-on-click="() => this.handleQuickQuestion('Productos más vendidos')">
+                                <i class="fa fa-shopping-cart"/> Productos populares
+                            </button>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- Messages -->
+                <t t-foreach="state.messages" t-as="message" t-key="message.id">
+                    <div t-attf-class="chatbot-message {{message.isUser ? 'user' : 'bot'}}">
+                        <div class="message-bubble">
+                            <!-- Renderizar el texto del mensaje preservando formato -->
+                            <div class="message-text">
+                                <t t-if="message.isUser">
+                                    <!-- Mensajes del usuario: texto simple -->
+                                    <t t-esc="message.text"/>
+                                </t>
+                                <t t-else="">
+                                    <!-- Mensajes del bot: preservar formato -->
+                                    <t t-out="formatBotMessage(message.text)"/>
+                                </t>
+                            </div>
+                            
+                            <span class="message-time" t-esc="formatTime(message.time)"/>
+                            
+                            <t t-if="!message.isUser and message.processingTime">
+                                <span class="message-info">
+                                    <i class="fa fa-clock-o"/> <t t-esc="message.processingTime.toFixed(2)"/>s
+                                    <t t-if="message.queryType">
+                                        | <i class="fa fa-tag"/> <t t-esc="getQueryTypeLabel(message.queryType)"/>
+                                    </t>
+                                </span>
+                            </t>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- Typing Indicator -->
+                <t t-if="state.isTyping">
+                    <div class="chatbot-message bot">
+                        <div class="typing-indicator">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- Scroll anchor -->
+                <div t-ref="messagesEnd"/>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="chatbot-stats" t-if="state.stats.totalQueries > 0">
+                <div class="stat-item">
+                    <span class="stat-value">
+                        <i class="fa fa-comments"/> <t t-esc="state.stats.totalQueries"/>
+                    </span>
+                    <span>Consultas realizadas</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value">
+                        <i class="fa fa-tachometer"/> <t t-esc="state.stats.avgResponseTime.toFixed(2)"/>s
+                    </span>
+                    <span>Tiempo promedio</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value">
+                        <i class="fa fa-check-circle"/> En línea
+                    </span>
+                    <span>Estado del servicio</span>
+                </div>
+            </div>
+
+            <!-- Input Container -->
+            <div class="chatbot-input-container">
+                <input 
+                    type="text" 
+                    class="chatbot-input" 
+                    placeholder="Escribe tu consulta aquí... (Ej: 'Lista de clientes', 'Ventas del mes')"
+                    t-model="state.inputValue"
+                    t-on-keypress="handleKeyPress"
+                    t-att-disabled="state.isTyping"
+                    t-ref="chatInput"
+                />
+                <button 
+                    class="chatbot-send-btn" 
+                    t-on-click="sendMessage"
+                    t-att-disabled="!state.inputValue.trim() or state.isTyping"
+                >
+                    <t t-if="state.isTyping">
+                        <i class="fa fa-spinner fa-spin"/> Procesando...
+                    </t>
+                    <t t-else="">
+                        <i class="fa fa-paper-plane"/> Enviar
+                    </t>
+                </button>
+            </div>
+        </div>
+    </t>
+</templates>

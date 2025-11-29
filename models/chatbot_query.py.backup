@@ -1,0 +1,361 @@
+# -*- coding: utf-8 -*-
+
+from odoo import models, fields, api
+import logging
+import re
+from datetime import datetime, timedelta
+from dateutil.relativedelta import relativedelta
+
+_logger = logging.getLogger(__name__)
+
+
+class ChatbotQuery(models.Model):
+    _name = 'chatbot.query'
+    _description = 'Consulta del Chatbot'
+    _order = 'create_date desc'
+
+    conversation_id = fields.Many2one('chatbot.conversation', string='Conversación', required=True, ondelete='cascade')
+    question = fields.Text(string='Pregunta', required=True)
+    answer = fields.Text(string='Respuesta')
+    query_type = fields.Selection([
+        ('sales', 'Ventas'),
+        ('invoice', 'Facturación'),
+        ('inventory', 'Inventario'),
+        ('customer', 'Clientes'),
+        ('product', 'Productos'),
+        ('general', 'General'),
+        ('unknown', 'Desconocido')
+    ], string='Tipo de Consulta', default='general')
+    processing_time = fields.Float(string='Tiempo de Procesamiento (s)')
+    
+    @api.model
+    def process_query(self, question, conversation_id):
+        """
+        Procesa una consulta en lenguaje natural y retorna una respuesta.
+        """
+        import time
+        start_time = time.time()
+        
+        # Crear el registro de consulta
+        query = self.create({
+            'conversation_id': conversation_id,
+            'question': question,
+            'query_type': self._detect_query_type(question),
+        })
+        
+        # Procesar la consulta
+        answer = self._generate_answer(question, query.query_type)
+        
+        # Actualizar con la respuesta y tiempo
+        processing_time = time.time() - start_time
+        query.write({
+            'answer': answer,
+            'processing_time': processing_time
+        })
+        
+        return query
+
+    def _detect_query_type(self, question):
+        """
+        Detecta el tipo de consulta basándose en palabras clave.
+        """
+        question_lower = question.lower()
+        
+        if any(word in question_lower for word in ['venta', 'ventas', 'vendido', 'vender', 'pedido', 'orden', 'cotización']):
+            return 'sales'
+        elif any(word in question_lower for word in ['factura', 'facturación', 'facturado', 'pago', 'cobro', 'deuda', 'pendiente']):
+            return 'invoice'
+        elif any(word in question_lower for word in ['inventario', 'stock', 'almacén', 'existencia', 'disponible']):
+            return 'inventory'
+        elif any(word in question_lower for word in ['cliente', 'clientes', 'socio', 'comprador']):
+            return 'customer'
+        elif any(word in question_lower for word in ['producto', 'productos', 'artículo', 'artículos', 'sku']):
+            return 'product'
+        else:
+            return 'general'
+
+    def _generate_answer(self, question, query_type):
+        """
+        Genera una respuesta basándose en el tipo de consulta.
+        """
+        try:
+            if query_type == 'sales':
+                return self._query_sales(question)
+            elif query_type == 'invoice':
+                return self._query_invoices(question)
+            elif query_type == 'inventory':
+                return self._query_inventory(question)
+            elif query_type == 'customer':
+                return self._query_customers(question)
+            elif query_type == 'product':
+                return self._query_products(question)
+            else:
+                return self._general_query(question)
+        except Exception as e:
+            _logger.error(f"Error generating answer: {str(e)}")
+            return "Disculpe, encontré un error al procesar su consulta. Por favor intente reformularla o contacte al administrador del sistema."
+
+    def _extract_period(self, question):
+        """Extrae el periodo de tiempo de la pregunta"""
+        question_lower = question.lower()
+        today = fields.Date.today()
+        
+        if 'hoy' in question_lower or 'día' in question_lower:
+            return today, today
+        elif 'ayer' in question_lower:
+            yesterday = today - timedelta(days=1)
+            return yesterday, yesterday
+        elif 'semana' in question_lower:
+            if 'pasada' in question_lower or 'anterior' in question_lower:
+                end_date = today - timedelta(days=today.weekday() + 1)
+                start_date = end_date - timedelta(days=6)
+            else:
+                start_date = today - timedelta(days=today.weekday())
+                end_date = today
+            return start_date, end_date
+        elif 'mes' in question_lower:
+            if 'pasado' in question_lower or 'anterior' in question_lower:
+                first_day = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+                last_day = today.replace(day=1) - timedelta(days=1)
+            else:
+                first_day = today.replace(day=1)
+                last_day = today
+            return first_day, last_day
+        elif 'año' in question_lower:
+            if 'pasado' in question_lower or 'anterior' in question_lower:
+                start_date = datetime(today.year - 1, 1, 1).date()
+                end_date = datetime(today.year - 1, 12, 31).date()
+            else:
+                start_date = datetime(today.year, 1, 1).date()
+                end_date = today
+            return start_date, end_date
+        else:
+            # Por defecto, últimos 30 días
+            return today - timedelta(days=30), today
+
+    def _query_sales(self, question):
+        """Consultas relacionadas con ventas"""
+        start_date, end_date = self._extract_period(question)
+        
+        domain = [
+            ('state', 'in', ['sale', 'done']),
+            ('date_order', '>=', start_date),
+            ('date_order', '<=', end_date)
+        ]
+        
+        sales = self.env['sale.order'].search(domain)
+        
+        if not sales:
+            return f"No se encontraron ventas entre {start_date.strftime('%d/%m/%Y')} y {end_date.strftime('%d/%m/%Y')}."
+        
+        total_sales = sum(sales.mapped('amount_total'))
+        avg_sale = total_sales / len(sales) if sales else 0
+        
+        # Información adicional
+        top_customer = sales.mapped('partner_id').sorted(
+            key=lambda p: sum(sales.filtered(lambda s: s.partner_id == p).mapped('amount_total')),
+            reverse=True
+        )[:1]
+        
+        response = f"Reporte de ventas del {start_date.strftime('%d/%m/%Y')} al {end_date.strftime('%d/%m/%Y')}:\n\n"
+        response += f"• Total de órdenes: {len(sales)}\n"
+        response += f"• Monto total: ${total_sales:,.2f}\n"
+        response += f"• Promedio por orden: ${avg_sale:,.2f}\n"
+        
+        if top_customer:
+            response += f"• Mejor cliente: {top_customer.name}"
+        
+        return response
+
+    def _query_invoices(self, question):
+        """Consultas relacionadas con facturación"""
+        question_lower = question.lower()
+        
+        # Determinar si busca pendientes o pagadas
+        if 'pendiente' in question_lower or 'pagar' in question_lower or 'cobrar' in question_lower:
+            domain = [('move_type', '=', 'out_invoice'), ('payment_state', 'in', ['not_paid', 'partial'])]
+            status = "pendientes de pago"
+        elif 'pagada' in question_lower or 'cobrada' in question_lower:
+            domain = [('move_type', '=', 'out_invoice'), ('payment_state', '=', 'paid')]
+            status = "pagadas"
+        else:
+            domain = [('move_type', '=', 'out_invoice'), ('state', '=', 'posted')]
+            status = "emitidas"
+        
+        # Agregar filtro de fecha
+        start_date, end_date = self._extract_period(question)
+        domain.extend([
+            ('invoice_date', '>=', start_date),
+            ('invoice_date', '<=', end_date)
+        ])
+        
+        invoices = self.env['account.move'].search(domain)
+        
+        if not invoices:
+            return f"No se encontraron facturas {status} en el periodo consultado."
+        
+        total_amount = sum(invoices.mapped('amount_total'))
+        total_residual = sum(invoices.mapped('amount_residual'))
+        
+        response = f"Facturas {status} del {start_date.strftime('%d/%m/%Y')} al {end_date.strftime('%d/%m/%Y')}:\n\n"
+        response += f"• Cantidad de facturas: {len(invoices)}\n"
+        response += f"• Monto total: ${total_amount:,.2f}\n"
+        
+        if total_residual > 0:
+            response += f"• Saldo pendiente: ${total_residual:,.2f}"
+        
+        return response
+
+    def _query_inventory(self, question):
+        """Consultas relacionadas con inventario"""
+        question_lower = question.lower()
+        
+        # Buscar productos almacenables
+        domain = [('is_storable', '=', True)]
+        
+        # Buscar productos específicos si se mencionan
+        product_match = re.search(r'producto\s+([a-zA-Z0-9\s]+)', question_lower)
+        if product_match:
+            product_name = product_match.group(1).strip()
+            domain.append(('name', 'ilike', product_name))
+        
+        products = self.env['product.product'].search(domain)
+        
+        if not products:
+            return "No se encontraron productos almacenables en el sistema."
+        
+        # Calcular stock
+        total_products = len(products)
+        products_with_stock = products.filtered(lambda p: p.qty_available > 0)
+        products_low_stock = products.filtered(lambda p: 0 < p.qty_available < 10)
+        products_no_stock = products.filtered(lambda p: p.qty_available <= 0)
+        
+        total_value = sum(products.mapped(lambda p: p.qty_available * p.standard_price))
+        
+        response = "Estado del inventario:\n\n"
+        response += f"• Total de productos: {total_products}\n"
+        response += f"• Con stock disponible: {len(products_with_stock)}\n"
+        response += f"• Stock bajo (<10 unidades): {len(products_low_stock)}\n"
+        response += f"• Sin stock: {len(products_no_stock)}\n"
+        response += f"• Valor total del inventario: ${total_value:,.2f}"
+        
+        if products_low_stock and len(products_low_stock) <= 5:
+            response += "\n\nProductos con stock bajo:\n"
+            for product in products_low_stock:
+                response += f"• {product.name}: {product.qty_available:.0f} unidades\n"
+        
+        return response
+
+    def _query_customers(self, question):
+        """Consultas relacionadas con clientes"""
+        question_lower = question.lower()
+        
+        if 'mejor' in question_lower or 'top' in question_lower or 'principal' in question_lower:
+            # Encontrar mejores clientes por ventas
+            start_date, end_date = self._extract_period(question)
+            
+            sales = self.env['sale.order'].search([
+                ('state', 'in', ['sale', 'done']),
+                ('date_order', '>=', start_date),
+                ('date_order', '<=', end_date)
+            ])
+            
+            # Agrupar por cliente
+            customer_sales = {}
+            for sale in sales:
+                if sale.partner_id.id not in customer_sales:
+                    customer_sales[sale.partner_id.id] = {
+                        'name': sale.partner_id.name,
+                        'total': 0,
+                        'count': 0
+                    }
+                customer_sales[sale.partner_id.id]['total'] += sale.amount_total
+                customer_sales[sale.partner_id.id]['count'] += 1
+            
+            # Ordenar por total
+            top_customers = sorted(customer_sales.items(), key=lambda x: x[1]['total'], reverse=True)[:5]
+            
+            if not top_customers:
+                return "No hay datos de clientes en el periodo consultado."
+            
+            response = f"Top 5 clientes del {start_date.strftime('%d/%m/%Y')} al {end_date.strftime('%d/%m/%Y')}:\n\n"
+            for idx, (customer_id, data) in enumerate(top_customers, 1):
+                response += f"{idx}. {data['name']}\n"
+                response += f"   • Compras: {data['count']}\n"
+                response += f"   • Total: ${data['total']:,.2f}\n\n"
+            
+            return response
+        else:
+            # Estadísticas generales de clientes
+            customers = self.env['res.partner'].search([('customer_rank', '>', 0)])
+            total_customers = len(customers)
+            
+            return f"Total de clientes registrados: {total_customers}"
+
+    def _query_products(self, question):
+        """Consultas relacionadas con productos"""
+        products = self.env['product.product'].search([('sale_ok', '=', True)])
+        
+        response = f"Información de productos:\n\n"
+        response += f"• Total de productos: {len(products)}\n"
+        
+        # Productos más vendidos
+        question_lower = question.lower()
+        if 'vendido' in question_lower or 'popular' in question_lower:
+            start_date, end_date = self._extract_period(question)
+            
+            sale_lines = self.env['sale.order.line'].search([
+                ('order_id.state', 'in', ['sale', 'done']),
+                ('order_id.date_order', '>=', start_date),
+                ('order_id.date_order', '<=', end_date)
+            ])
+            
+            product_sales = {}
+            for line in sale_lines:
+                if line.product_id.id not in product_sales:
+                    product_sales[line.product_id.id] = {
+                        'name': line.product_id.name,
+                        'qty': 0,
+                        'amount': 0
+                    }
+                product_sales[line.product_id.id]['qty'] += line.product_uom_qty
+                product_sales[line.product_id.id]['amount'] += line.price_subtotal
+            
+            top_products = sorted(product_sales.items(), key=lambda x: x[1]['qty'], reverse=True)[:5]
+            
+            if top_products:
+                response += f"\nTop 5 productos más vendidos:\n"
+                for idx, (product_id, data) in enumerate(top_products, 1):
+                    response += f"{idx}. {data['name']}\n"
+                    response += f"   • Cantidad: {data['qty']:.0f} unidades\n"
+                    response += f"   • Monto: ${data['amount']:,.2f}\n\n"
+        
+        return response
+
+    def _general_query(self, question):
+        """Respuesta para consultas generales"""
+        question_lower = question.lower()
+        
+        # Saludos
+        if any(word in question_lower for word in ['hola', 'buenos días', 'buenas tardes', 'buenas noches', 'saludos']):
+            return "Hola, ¿en qué puedo ayudarle hoy? Puede consultarme sobre ventas, inventario, facturación, clientes o productos."
+        
+        # Ayuda
+        if any(word in question_lower for word in ['ayuda', 'qué puedes hacer', 'cómo funciona']):
+            return ("Puedo ayudarle con las siguientes consultas:\n\n"
+                   "• Ventas: órdenes de venta, reportes por periodo\n"
+                   "• Facturas: facturas emitidas, pendientes, pagadas\n"
+                   "• Inventario: stock disponible, productos con stock bajo\n"
+                   "• Clientes: mejores clientes, estadísticas\n"
+                   "• Productos: productos más vendidos, información general\n\n"
+                   "Ejemplos:\n"
+                   "- ¿Cuáles fueron las ventas del mes pasado?\n"
+                   "- ¿Cuántas facturas pendientes tengo?\n"
+                   "- ¿Qué productos tienen stock bajo?\n"
+                   "- ¿Quiénes son mis mejores clientes?")
+        
+        # Agradecimiento
+        if any(word in question_lower for word in ['gracias', 'graciasgracias']):
+            return "De nada, estoy aquí para ayudarle. ¿Necesita algo más?"
+        
+        return "Disculpe, no entendí su consulta. Por favor intente reformularla o escriba 'ayuda' para ver qué puedo hacer por usted."

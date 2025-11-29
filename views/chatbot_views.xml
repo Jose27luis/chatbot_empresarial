@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Vista de árbol para Consultas -->
+    <record id="view_chatbot_query_tree" model="ir.ui.view">
+        <field name="name">chatbot.query.tree</field>
+        <field name="model">chatbot.query</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="create_date"/>
+                <field name="question"/>
+                <field name="query_type"/>
+                <field name="processing_time"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Vista de formulario para Consultas -->
+    <record id="view_chatbot_query_form" model="ir.ui.view">
+        <field name="name">chatbot.query.form</field>
+        <field name="model">chatbot.query</field>
+        <field name="arch" type="xml">
+            <form string="Consulta">
+                <sheet>
+                    <group>
+                        <field name="conversation_id"/>
+                        <field name="query_type"/>
+                        <field name="processing_time"/>
+                    </group>
+                    <group>
+                        <label for="question"/>
+                        <field name="question" nolabel="1"/>
+                    </group>
+                    <group>
+                        <label for="answer"/>
+                        <field name="answer" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Vista de formulario para Conversaciones -->
+    <record id="view_chatbot_conversation_form" model="ir.ui.view">
+        <field name="name">chatbot.conversation.form</field>
+        <field name="model">chatbot.conversation</field>
+        <field name="arch" type="xml">
+            <form string="Conversación">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="user_id"/>
+                        <field name="query_count"/>
+                    </group>
+                    <notebook>
+                        <page string="Consultas">
+                            <field name="query_ids"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Vista de árbol para Conversaciones -->
+    <record id="view_chatbot_conversation_tree" model="ir.ui.view">
+        <field name="name">chatbot.conversation.tree</field>
+        <field name="model">chatbot.conversation</field>
+        <field name="arch" type="xml">
+            <list string="Conversaciones">
+                <field name="name"/>
+                <field name="user_id"/>
+                <field name="query_count"/>
+                <field name="state"/>
+                <field name="create_date"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Acción para abrir conversaciones -->
+    <record id="action_chatbot_conversation" model="ir.actions.act_window">
+        <field name="name">Conversaciones</field>
+        <field name="res_model">chatbot.conversation</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Acción para abrir el chatbot con widget personalizado -->
+    <record id="action_chatbot_interface" model="ir.actions.client">
+        <field name="name">Asistente Virtual</field>
+        <field name="tag">chatbot_widget</field>
+    </record>
+</odoo>
